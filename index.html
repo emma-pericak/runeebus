@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rune — Business Advisor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --navy: #0d1b4b;
+    --navy-light: #1a2d6e;
+    --blue: #80b1d5;
+    --blue-light: #b8d4e8;
+    --blue-dark: #4e8db5;
+    --bg: #f0f2f7;
+    --bg2: #e9e9e9;
+    --card: #ffffff;
+    --text: #0e084c;
+    --text2: #555577;
+    --text3: #999bb5;
+    --border: #dde3ed;
+    --green: #2a7a4b;
+    --red: #c43c3c;
+    --shadow: 0 2px 16px rgba(13,27,75,0.10);
+    --shadow-lg: 0 8px 32px rgba(13,27,75,0.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; height: 100vh; }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; height: 100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 68px; background: var(--navy); display: flex; flex-direction: column;
+    align-items: center; padding: 16px 0 20px; gap: 6px; flex-shrink: 0;
+    border-right: 1px solid rgba(255,255,255,0.06);
+  }
+  .logo-mark {
+    width: 38px; height: 38px; background: var(--blue); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; margin-bottom: 18px;
+    font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--navy); letter-spacing: -1px;
+  }
+  .nav-item {
+    width: 44px; height: 44px; border-radius: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.45); transition: all 0.2s; position: relative;
+  }
+  .nav-item:hover { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.08); }
+  .nav-item.active { color: var(--blue); background: rgba(128,177,213,0.18); }
+  .nav-item svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-item .tooltip {
+    position: absolute; left: 58px; background: var(--navy-light); color: #fff;
+    font-size: 12px; padding: 5px 10px; border-radius: 6px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 100;
+  }
+  .nav-item:hover .tooltip { opacity: 1; }
+  .nav-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+  /* ── MAIN ── */
+  .main { flex: 1; overflow-y: auto; padding: 36px 40px; }
+
+  /* ── SCREEN VISIBILITY ── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── PAGE HEADER ── */
+  .page-title {
+    font-family: 'DM Serif Display', serif; font-size: 42px; color: var(--text);
+    margin-bottom: 28px; line-height: 1.1;
+  }
+  .page-title span { color: var(--blue-dark); font-style: italic; }
+
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .top-bar .page-title { margin-bottom: 0; }
+
+  /* ── BUTTONS ── */
+  .btn { padding: 9px 20px; border-radius: 10px; border: none; font-size: 13px; cursor: pointer; font-weight: 500; font-family: 'DM Sans', sans-serif; transition: all 0.18s; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-primary:hover { background: var(--navy-light); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(13,27,75,0.25); }
+  .btn-secondary { background: var(--blue); color: var(--navy); }
+  .btn-secondary:hover { background: var(--blue-dark); color: #fff; }
+  .btn-danger { background: #fce8e8; color: var(--red); border: 1px solid #f5c6c6; }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ── HOME ── */
+  .welcome-block { margin-bottom: 32px; }
+  .welcome-block .greeting { font-size: 14px; color: var(--text3); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+  .welcome-block h1 { font-family: 'DM Serif Display', serif; font-size: 48px; color: var(--text); line-height: 1.05; }
+  .welcome-block h1 em { color: var(--blue-dark); font-style: italic; }
+
+  .tiles-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .tile {
+    background: var(--bg2); border-radius: 20px; padding: 24px;
+    box-shadow: var(--shadow); border: 1px solid rgba(255,255,255,0.8);
+  }
+  .tile-header {
+    font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--text);
+    margin-bottom: 18px; display: flex; align-items: center; gap: 10px;
+  }
+  .tile-header .icon { font-size: 20px; }
+  .tile-item {
+    background: var(--blue); border-radius: 12px; padding: 13px 16px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    transition: all 0.18s; border: 1px solid rgba(255,255,255,0.4);
+  }
+  .tile-item:hover { background: var(--blue-dark); transform: translateX(3px); }
+  .tile-item:hover .ti-name, .tile-item:hover .ti-date { color: #fff; }
+  .ti-name { font-size: 14px; font-weight: 500; color: var(--navy); }
+  .ti-date { font-size: 12px; color: var(--navy-light); opacity: 0.75; }
+  .tile-footer { margin-top: 16px; }
+
+  /* ── PROJECTIONS ── */
+  .proj-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .proj-row {
+    background: var(--card); border-radius: 14px; padding: 18px 22px;
+    display: flex; justify-content: space-between; align-items: center;
+    box-shadow: var(--shadow); cursor: pointer; border: 2px solid transparent;
+    transition: all 0.18s;
+  }
+  .proj-row:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+  .proj-row.selected { border-color: var(--blue); }
+  .proj-row-name { font-size: 16px; font-weight: 600; color: var(--text); }
+  .proj-row-meta { font-size: 12px; color: var(--text3); margin-top: 3px; }
+  .proj-row-date { font-size: 13px; color: var(--text3); }
+
+  .proj-detail {
+    background: var(--card); border-radius: 18px; padding: 30px;
+    box-shadow: var(--shadow); display: none; border: 1px solid var(--border);
+  }
+  .proj-detail.visible { display: block; }
+  .proj-detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
+  .proj-detail-title { font-family: 'DM Serif Display', serif; font-size: 30px; color: var(--text); }
+  .proj-detail-rename { font-size: 12px; color: var(--text3); cursor: pointer; text-decoration: underline; margin-top: 4px; }
+  .proj-detail-rename:hover { color: var(--blue-dark); }
+
+  .proj-inputs { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 22px; }
+  .input-group label { font-size: 11px; color: var(--text3); display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+  .input-group input {
+    width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 14px; color: var(--text); outline: none; font-family: 'DM Sans', sans-serif;
+    background: var(--bg); transition: border-color 0.15s;
+  }
+  .input-group input:focus { border-color: var(--blue); background: #fff; }
+
+  .chart-container { background: #f8f9fc; border-radius: 14px; padding: 20px; margin-bottom: 20px; height: 260px; position: relative; }
+
+  .results-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+  .result-card { background: var(--bg2); border-radius: 12px; padding: 16px; text-align: center; border: 1px solid rgba(255,255,255,0.7); }
+  .result-card .r-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
+  .result-card .r-value { font-size: 20px; font-weight: 700; color: var(--text); margin-top: 4px; font-family: 'DM Serif Display', serif; }
+  .r-value.pos { color: var(--green); }
+  .r-value.neg { color: var(--red); }
+
+  /* ── CHATBOT ── */
+  .chat-layout { display: flex; flex-direction: column; height: calc(100vh - 72px); max-height: 740px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow-lg); overflow: hidden; border: 1px solid var(--border); }
+  .chat-topbar { background: var(--navy); padding: 16px 22px; display: flex; align-items: center; gap: 14px; }
+  .chat-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--blue); display: flex; align-items: center; justify-content: center; font-family: 'DM Serif Display', serif; font-size: 14px; color: var(--navy); flex-shrink: 0; font-weight: 700; }
+  .chat-bot-name { font-weight: 600; font-size: 15px; color: #fff; }
+  .chat-bot-sub { font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 1px; }
+  .chat-status { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; margin-left: auto; flex-shrink: 0; box-shadow: 0 0 6px rgba(74,222,128,0.6); }
+
+  .chat-history-bar { background: #13224e; padding: 8px 16px; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .chat-history-bar::-webkit-scrollbar { height: 0; }
+  .hist-btn { background: rgba(128,177,213,0.2); border: 1px solid rgba(128,177,213,0.3); color: var(--blue-light); border-radius: 20px; padding: 5px 14px; font-size: 12px; cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .hist-btn:hover { background: rgba(128,177,213,0.4); color: #fff; }
+  .hist-btn.new { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6); }
+
+  .chat-messages { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 14px; background: #f6f8fc; }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .msg { max-width: 76%; display: flex; gap: 10px; align-items: flex-end; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-icon { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; font-family: 'DM Serif Display', serif; }
+  .msg.ai .msg-icon { background: var(--blue); color: var(--navy); }
+  .msg.user .msg-icon { background: var(--navy); color: var(--blue); border: 2px solid var(--blue); }
+  .msg-bubble { padding: 13px 17px; border-radius: 18px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .msg.ai .msg-bubble { background: #fff; color: var(--text); border: 1.5px solid var(--border); border-bottom-left-radius: 5px; box-shadow: 0 1px 6px rgba(0,0,0,0.05); }
+  .msg.user .msg-bubble { background: var(--navy); color: #fff; border-bottom-right-radius: 5px; }
+
+  .typing-dots { display: flex; gap: 5px; align-items: center; padding: 4px 2px; }
+  .typing-dots span { width: 7px; height: 7px; background: var(--blue); border-radius: 50%; animation: typebounce 1.2s infinite; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes typebounce { 0%,60%,100%{transform:translateY(0);opacity:0.6} 30%{transform:translateY(-8px);opacity:1} }
+
+  .chat-input-area { padding: 14px 18px; background: #fff; border-top: 1.5px solid var(--border); display: flex; gap: 10px; align-items: center; }
+  .chat-input {
+    flex: 1; border: 1.5px solid var(--border); border-radius: 24px; padding: 11px 18px;
+    font-size: 14px; outline: none; color: var(--text); font-family: 'DM Sans', sans-serif;
+    background: var(--bg); transition: border-color 0.15s;
+  }
+  .chat-input:focus { border-color: var(--blue); background: #fff; }
+  .send-btn {
+    width: 42px; height: 42px; border-radius: 50%; background: var(--navy); border: none;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: all 0.18s;
+  }
+  .send-btn:hover { background: var(--navy-light); transform: scale(1.05); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .send-btn svg { width: 16px; height: 16px; fill: #fff; }
+
+  /* ── DATA UPLOAD ── */
+  .upload-zone {
+    border: 2.5px dashed var(--blue); border-radius: 18px; padding: 50px 32px;
+    text-align: center; cursor: pointer; background: rgba(128,177,213,0.06);
+    margin-bottom: 24px; transition: all 0.2s;
+  }
+  .upload-zone:hover, .upload-zone.dragover { background: rgba(128,177,213,0.14); border-color: var(--blue-dark); }
+  .upload-zone .uz-icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-zone .uz-title { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--text); margin-bottom: 8px; }
+  .upload-zone .uz-sub { font-size: 14px; color: var(--text3); margin-bottom: 18px; }
+
+  .file-cards { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .file-card {
+    background: var(--card); border-radius: 14px; padding: 16px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    box-shadow: var(--shadow); border: 1px solid var(--border);
+  }
+  .file-card-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .file-card-meta { font-size: 12px; color: var(--text3); margin-top: 3px; }
+
+  .data-preview { background: var(--card); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); overflow-x: auto; }
+  .data-preview h3 { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); margin-bottom: 14px; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table th { background: var(--navy); color: #fff; padding: 10px 14px; text-align: left; font-weight: 500; font-size: 12px; letter-spacing: 0.3px; }
+  table.data-table th:first-child { border-radius: 8px 0 0 0; }
+  table.data-table th:last-child { border-radius: 0 8px 0 0; }
+  table.data-table td { padding: 9px 14px; border-bottom: 1px solid #f0f2f6; color: #333; }
+  table.data-table tr:hover td { background: #f7f9fc; }
+
+  /* ── PROFILE ── */
+  .profile-card { background: var(--card); border-radius: 20px; padding: 34px; max-width: 600px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .profile-top { display: flex; align-items: center; gap: 22px; margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .profile-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--bg2); border: 3px solid var(--navy); display: flex; align-items: center; justify-content: center; font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--navy); }
+  .profile-name { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--text); }
+  .profile-biz { font-size: 15px; color: var(--text2); margin-top: 3px; }
+  .profile-email { font-size: 13px; color: var(--text3); margin-top: 3px; }
+  .form-field { margin-bottom: 18px; }
+  .form-field label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; display: block; margin-bottom: 5px; }
+  .form-field input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; background: var(--bg); transition: border-color 0.15s; }
+  .form-field input:focus { border-color: var(--blue); background: #fff; }
+
+  /* ── SETTINGS ── */
+  .settings-card { background: var(--card); border-radius: 20px; padding: 34px; max-width: 500px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .settings-section { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); margin-bottom: 18px; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #f0f2f6; }
+  .setting-row:last-of-type { border-bottom: none; }
+  .setting-label { font-size: 14px; color: var(--text); font-weight: 500; }
+  .setting-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .toggle { position: relative; width: 44px; height: 24px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 24px; transition: 0.3s; }
+  .toggle-slider:before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+  .toggle input:checked + .toggle-slider { background: var(--navy); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+  /* ── MODAL ── */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(13,27,75,0.5); z-index: 200; display: none; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 20px; padding: 30px; width: 420px; max-width: 92vw; box-shadow: var(--shadow-lg); }
+  .modal h3 { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--text); margin-bottom: 6px; }
+  .modal p { font-size: 14px; color: var(--text3); margin-bottom: 18px; }
+  .modal input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; margin-bottom: 16px; }
+  .modal input:focus { border-color: var(--blue); }
+  .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* ── TOAST ── */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 12px 24px; border-radius: 12px; font-size: 13px; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.25s; white-space: nowrap; box-shadow: var(--shadow-lg); }
+  .toast.show { opacity: 1; }
+
+  /* ── ERROR BANNER ── */
+  .error-banner { background: #fce8e8; border: 1px solid #f5c6c6; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; color: var(--red); font-size: 14px; display: none; }
+  .error-banner.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo-mark">R</div>
+
+    <div class="nav-item active" id="nav-home" onclick="go('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 12L12 3l9 9"/><path d="M9 21V12h6v9"/><path d="M3 12v9h18V12"/></svg>
+      <span class="tooltip">Home</span>
+    </div>
+    <div class="nav-item" id="nav-proj" onclick="go('proj')">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span class="tooltip">Projections</span>
+    </div>
+    <div class="nav-item" id="nav-chat" onclick="go('chat')">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>
+      <span class="tooltip">AI Advisor</span>
+    </div>
+    <div class="nav-item" id="nav-data" onclick="go('data')">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4.03 3-9 3S3 13.66 3 12"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/></svg>
+      <span class="tooltip">Data</span>
+    </div>
+
+    <div class="nav-bottom">
+      <div class="nav-item" id="nav-prof" onclick="go('prof')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
+        <span class="tooltip">Profile</span>
+      </div>
+      <div class="nav-item" id="nav-set" onclick="go('set')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="tooltip">Settings</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- HOME -->
+    <div class="screen active" id="sc-home">
+      <div class="welcome-block">
+        <div class="greeting">Dashboard</div>
+        <h1>Welcome back, <em>John</em></h1>
+      </div>
+      <div class="tiles-grid">
+        <div class="tile">
+          <div class="tile-header"><span class="icon">📈</span> Projections</div>
+          <div class="tile-item" onclick="go('proj')">
+            <span class="ti-name">Profitability of New Truck</span><span class="ti-date">3/4/26</span>
+          </div>
+          <div class="tile-item" onclick="go('proj')">
+            <span class="ti-name">Ad Campaign Returns</span><span class="ti-date">2/24/26</span>
+          </div>
+          <div class="tile-item" onclick="go('proj')">
+            <span class="ti-name">Supply Costs: 2026</span><span class="ti-date">2/13/26</span>
+          </div>
+          <div class="tile-footer">
+            <button class="btn btn-primary" onclick="go('proj')">Open Projections →</button>
+          </div>
+        </div>
+        <div class="tile">
+          <div class="tile-header"><span class="icon">💬</span> Recent Chats</div>
+          <div class="tile-item" onclick="openChat('Discounting Explanation')">
+            <span class="ti-name">Discounting Explanation</span><span class="ti-date">3/6/26</span>
+          </div>
+          <div class="tile-item" onclick="openChat('Price-per-Lead Chat')">
+            <span class="ti-name">Price-per-Lead Chat</span><span class="ti-date">2/27/26</span>
+          </div>
+          <div class="tile-item" onclick="openChat('Alternative Supply Options')">
+            <span class="ti-name">Alternative Supply Options</span><span class="ti-date">2/14/26</span>
+          </div>
+          <div class="tile-footer">
+            <button class="btn btn-primary" onclick="go('chat')">Open Advisor →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROJECTIONS -->
+    <div class="screen" id="sc-proj">
+      <div class="top-bar">
+        <div class="page-title">Projections</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="newProj()">+ New Projection</button>
+          <button class="btn btn-secondary" onclick="updateProj()">Save</button>
+          <button class="btn btn-secondary" onclick="exportProj()">Export CSV</button>
+          <button class="btn btn-danger" onclick="deleteProj()">Delete</button>
+        </div>
+      </div>
+      <div class="proj-list" id="proj-list"></div>
+      <div class="proj-detail" id="proj-detail">
+        <div class="proj-detail-header">
+          <div>
+            <div class="proj-detail-title" id="pd-title">Select a Projection</div>
+            <div class="proj-detail-rename" onclick="renameProj()">✏ click to rename</div>
+          </div>
+          <button class="btn btn-secondary" onclick="calcProj()">↻ Recalculate</button>
+        </div>
+        <div class="proj-inputs">
+          <div class="input-group"><label>Initial Investment ($)</label><input type="number" id="p-inv" value="50000" oninput="calcProj()"></div>
+          <div class="input-group"><label>Monthly Revenue ($)</label><input type="number" id="p-rev" value="8000" oninput="calcProj()"></div>
+          <div class="input-group"><label>Monthly Costs ($)</label><input type="number" id="p-cost" value="5000" oninput="calcProj()"></div>
+          <div class="input-group"><label>Growth Rate (%/mo)</label><input type="number" id="p-grow" value="3" oninput="calcProj()"></div>
+          <div class="input-group"><label>Period (months)</label><input type="number" id="p-mo" value="24" min="1" max="60" oninput="calcProj()"></div>
+          <div class="input-group"><label>Discount Rate (%/yr)</label><input type="number" id="p-disc" value="8" oninput="calcProj()"></div>
+        </div>
+        <div class="chart-container"><canvas id="projChart"></canvas></div>
+        <div class="results-grid" id="proj-results"></div>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="screen" id="sc-chat">
+      <div class="error-banner" id="chat-error"></div>
+      <div class="chat-layout">
+        <div class="chat-topbar">
+          <div class="chat-avatar">R</div>
+          <div>
+            <div class="chat-bot-name">Rune Business Advisor</div>
+            <div class="chat-bot-sub">Powered by Claude · Financial & Strategy AI</div>
+          </div>
+          <div class="chat-status"></div>
+        </div>
+        <div class="chat-history-bar">
+          <button class="hist-btn" onclick="loadChat('Discounting Explanation')">Discounting Explanation</button>
+          <button class="hist-btn" onclick="loadChat('Price-per-Lead Chat')">Price-per-Lead Chat</button>
+          <button class="hist-btn" onclick="loadChat('Alternative Supply Options')">Alternative Supply Options</button>
+          <button class="hist-btn new" onclick="newChat()">+ New Chat</button>
+        </div>
+        <div class="chat-messages" id="chat-msgs"></div>
+        <div class="chat-input-area">
+          <input class="chat-input" id="chat-in" placeholder="Ask about your business, finances, projections..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}">
+          <button class="send-btn" id="send-btn" onclick="sendMsg()">
+            <svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATA -->
+    <div class="screen" id="sc-data">
+      <div class="top-bar"><div class="page-title">Data</div></div>
+      <div class="upload-zone" id="upload-zone"
+        onclick="document.getElementById('file-input').click()"
+        ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+        <div class="uz-icon">📂</div>
+        <div class="uz-title">Upload Financial Data</div>
+        <div class="uz-sub">Drag & drop or click to select — CSV or Excel (.xlsx) files</div>
+        <button class="btn btn-primary" onclick="event.stopPropagation();document.getElementById('file-input').click()">Select Files</button>
+        <input type="file" id="file-input" style="display:none" accept=".csv,.xlsx,.xls" multiple onchange="handleFiles(this.files)">
+      </div>
+      <div class="file-cards" id="file-cards"></div>
+      <div id="file-preview"></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="screen" id="sc-prof">
+      <div class="top-bar"><div class="page-title">Profile</div></div>
+      <div class="profile-card">
+        <div class="profile-top">
+          <div class="profile-avatar">JD</div>
+          <div>
+            <div class="profile-name">John Doe</div>
+            <div class="profile-biz">Doe Logistics LLC</div>
+            <div class="profile-email">john@doelogistics.com</div>
+          </div>
+        </div>
+        <div class="form-field"><label>Full Name</label><input id="pf-name" value="John Doe"></div>
+        <div class="form-field"><label>Business Name</label><input id="pf-biz" value="Doe Logistics LLC"></div>
+        <div class="form-field"><label>Email</label><input id="pf-email" value="john@doelogistics.com"></div>
+        <div class="form-field"><label>Phone</label><input id="pf-phone" value="+1 (555) 234-5678"></div>
+        <div class="form-field"><label>Industry</label><input id="pf-industry" value="Transportation & Logistics"></div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn btn-primary" onclick="toast('Profile saved!')">Save Changes</button>
+          <button class="btn btn-secondary" onclick="showModal('Change Password','Enter your new password','New password',()=>toast('Password updated!'))">Change Password</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="screen" id="sc-set">
+      <div class="top-bar"><div class="page-title">Settings</div></div>
+      <div class="settings-card">
+        <div class="settings-section">Preferences</div>
+        <div class="setting-row">
+          <div><div class="setting-label">Email notifications</div><div class="setting-desc">Receive weekly business summaries</div></div>
+          <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Auto-save projections</div><div class="setting-desc">Save changes automatically</div></div>
+          <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Dark mode</div><div class="setting-desc">Switch to dark theme</div></div>
+          <label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">AI response detail</div><div class="setting-desc">Verbose responses with more context</div></div>
+          <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+        </div>
+        <button class="btn btn-primary" style="margin-top:22px;" onclick="toast('Settings saved!')">Save Settings</button>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <h3 id="modal-title">Title</h3>
+    <p id="modal-desc">Description</p>
+    <input type="text" id="modal-input" placeholder="">
+    <div class="modal-btns">
+      <button class="btn" style="background:#eee;color:#444;" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmModal()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────
+let projs = [
+  {id:1, name:'Profitability of New Truck', date:'3/4/26', inv:120000, rev:18000, cost:12000, grow:2, mo:36, disc:8},
+  {id:2, name:'Ad Campaign Returns', date:'2/24/26', inv:15000, rev:6000, cost:3500, grow:5, mo:12, disc:10},
+  {id:3, name:'Supply Costs: 2026', date:'2/13/26', inv:25000, rev:9500, cost:7000, grow:1.5, mo:12, disc:6}
+];
+let selP = null, projChart = null, modalCb = null;
+let chatHistory = [], uploadedFiles = [], busy = false;
+
+// ── NAVIGATION ────────────────────────────────────────
+function go(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sc-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'proj') renderProjList();
+  if (name === 'chat' && chatHistory.length === 0) initChat();
+}
+
+// ── PROJECTIONS ───────────────────────────────────────
+function renderProjList() {
+  document.getElementById('proj-list').innerHTML = projs.map(p => `
+    <div class="proj-row ${selP && selP.id === p.id ? 'selected' : ''}" onclick="selectProj(${p.id})">
+      <div><div class="proj-row-name">${esc(p.name)}</div><div class="proj-row-meta">Last updated ${p.date}</div></div>
+      <div class="proj-row-date">${p.date}</div>
+    </div>`).join('');
+}
+
+function selectProj(id) {
+  selP = projs.find(p => p.id === id);
+  document.getElementById('proj-detail').classList.add('visible');
+  document.getElementById('pd-title').textContent = selP.name;
+  document.getElementById('p-inv').value = selP.inv;
+  document.getElementById('p-rev').value = selP.rev;
+  document.getElementById('p-cost').value = selP.cost;
+  document.getElementById('p-grow').value = selP.grow;
+  document.getElementById('p-mo').value = selP.mo;
+  document.getElementById('p-disc').value = selP.disc;
+  renderProjList(); calcProj();
+}
+
+function calcProj() {
+  const inv = +document.getElementById('p-inv').value || 0;
+  const rev = +document.getElementById('p-rev').value || 0;
+  const cost = +document.getElementById('p-cost').value || 0;
+  const grow = +document.getElementById('p-grow').value || 0;
+  const mo = Math.min(60, Math.max(1, +document.getElementById('p-mo').value || 12));
+  const disc = +document.getElementById('p-disc').value || 0;
+  const labels=[], revenues=[], profits=[], cumulative=[];
+  let cum = -inv, npv = -inv, breakEven = null;
+  const mDisc = disc / 100 / 12;
+  for (let m = 1; m <= mo; m++) {
+    const r = Math.round(rev * Math.pow(1 + grow / 100, m - 1));
+    const p = r - cost; cum += p;
+    npv += mDisc > 0 ? p / Math.pow(1 + mDisc, m) : p;
+    if (breakEven === null && cum >= 0) breakEven = m;
+    labels.push('M' + m); revenues.push(r); profits.push(Math.round(p)); cumulative.push(Math.round(cum));
+  }
+  const totalRev = revenues.reduce((a,b) => a+b, 0);
+  const roi = inv > 0 ? (cum / inv * 100) : 0;
+  drawProjChart(labels, revenues, profits, cumulative);
+  document.getElementById('proj-results').innerHTML = `
+    <div class="result-card"><div class="r-label">Total Revenue</div><div class="r-value">$${Math.round(totalRev).toLocaleString()}</div></div>
+    <div class="result-card"><div class="r-label">Net Profit</div><div class="r-value ${cum>=0?'pos':'neg'}">$${Math.round(cum).toLocaleString()}</div></div>
+    <div class="result-card"><div class="r-label">NPV</div><div class="r-value ${npv>=0?'pos':'neg'}">$${Math.round(npv).toLocaleString()}</div></div>
+    <div class="result-card"><div class="r-label">Break Even</div><div class="r-value">${breakEven ? 'Mo '+breakEven : 'N/A'}</div></div>
+    <div class="result-card"><div class="r-label">ROI</div><div class="r-value ${roi>=0?'pos':'neg'}">${roi.toFixed(1)}%</div></div>
+    <div class="result-card"><div class="r-label">Investment</div><div class="r-value">$${inv.toLocaleString()}</div></div>
+    <div class="result-card"><div class="r-label">Avg Mo. Revenue</div><div class="r-value">$${Math.round(totalRev/mo).toLocaleString()}</div></div>
+    <div class="result-card"><div class="r-label">Period</div><div class="r-value">${mo} mo</div></div>`;
+}
+
+function drawProjChart(labels, revenues, profits, cumulative) {
+  const ctx = document.getElementById('projChart'); if (!ctx) return;
+  if (projChart) { projChart.destroy(); projChart = null; }
+  const skip = Math.max(1, Math.floor(labels.length / 12));
+  projChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: labels.map((l,i) => i % skip === 0 ? l : ''),
+      datasets: [
+        {label:'Monthly Revenue', data:revenues, backgroundColor:'rgba(128,177,213,0.7)', borderRadius:4, order:2},
+        {label:'Monthly Profit', data:profits, backgroundColor:'rgba(42,122,75,0.6)', borderRadius:4, order:2},
+        {label:'Cumulative', data:cumulative, type:'line', borderColor:'#0d1b4b', backgroundColor:'rgba(13,27,75,0.07)', borderWidth:2, pointRadius:0, fill:true, order:1}
+      ]},
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11}, boxWidth:12}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:9}}}, y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:9}, callback:v=>'$'+(Math.abs(v)>=1000?(v/1000).toFixed(0)+'k':v)}}}}
+  });
+}
+
+function newProj() {
+  showModal('New Projection', 'Enter a name for this projection', 'e.g. Q3 Revenue Forecast', name => {
+    const id = Date.now(), d = new Date();
+    projs.unshift({id, name, date:`${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`, inv:50000, rev:8000, cost:5000, grow:3, mo:24, disc:8});
+    renderProjList(); selectProj(id);
+  });
+}
+function renameProj() {
+  if (!selP) return;
+  showModal('Rename Projection', 'Enter a new name', selP.name, name => {
+    selP.name = name;
+    document.getElementById('pd-title').textContent = name;
+    renderProjList();
+  });
+}
+function updateProj() {
+  if (!selP) { toast('Select a projection first'); return; }
+  selP.inv = +document.getElementById('p-inv').value;
+  selP.rev = +document.getElementById('p-rev').value;
+  selP.cost = +document.getElementById('p-cost').value;
+  selP.grow = +document.getElementById('p-grow').value;
+  selP.mo = +document.getElementById('p-mo').value;
+  selP.disc = +document.getElementById('p-disc').value;
+  const d = new Date(); selP.date = `${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
+  renderProjList(); toast('Projection saved!');
+}
+function deleteProj() {
+  if (!selP) { toast('Select a projection first'); return; }
+  if (!confirm(`Delete "${selP.name}"?`)) return;
+  projs = projs.filter(p => p.id !== selP.id); selP = null;
+  document.getElementById('proj-detail').classList.remove('visible');
+  renderProjList();
+}
+function exportProj() {
+  if (!selP) { toast('Select a projection first'); return; }
+  let csv = 'Month,Revenue,Costs,Profit,Cumulative\n', cum = -selP.inv;
+  for (let m = 1; m <= selP.mo; m++) {
+    const r = Math.round(selP.rev * Math.pow(1 + selP.grow/100, m-1));
+    const p = r - selP.cost; cum += p;
+    csv += `${m},${r},${selP.cost},${p},${Math.round(cum)}\n`;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = selP.name.replace(/\s+/g,'_') + '.csv'; a.click(); toast('Exported!');
+}
+
+// ── CHATBOT ───────────────────────────────────────────
+const SYSTEM_PROMPT = `You are Rune Business Advisor, an AI assistant embedded in a financial planning app for business owners. You help with:
+- Financial projections, NPV, ROI, break-even, and cash flow analysis
+- Business strategy and competitive decision-making
+- Cost optimization and revenue growth strategies
+- Pricing, marketing, and lead generation
+- Supply chain and logistics operations (especially trucking)
+- Interpreting financial data and spreadsheets
+
+User context: John Doe, owner of Doe Logistics LLC (Transportation & Logistics).
+Active projections: Profitability of New Truck, Ad Campaign Returns, Supply Costs 2026.
+
+Be concise, practical, and specific. Use real numbers and concrete examples where helpful. Use line breaks for readability. Keep responses focused and actionable.`;
+
+function esc(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function addMsg(role, text) {
+  const box = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  d.innerHTML = `<div class="msg-icon">${role === 'user' ? 'JD' : 'R'}</div><div class="msg-bubble">${esc(text)}</div>`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+  chatHistory.push({ role: role === 'user' ? 'user' : 'assistant', content: text });
+}
+
+function showTyping() {
+  const box = document.getElementById('chat-msgs');
+  const d = document.createElement('div'); d.className = 'msg ai'; d.id = 'typing';
+  d.innerHTML = '<div class="msg-icon">R</div><div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>';
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function hideTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+
+function initChat() {
+  chatHistory = [];
+  addMsg('assistant', "Hi John! I'm your Rune Business Advisor, powered by Claude.\n\nI can help with financial projections, pricing strategy, cost analysis, supply chain optimization, and any business questions.\n\nWhat would you like to work on today?");
+}
+
+async function sendMsg() {
+  if (busy) return;
+  const inp = document.getElementById('chat-in');
+  const text = inp.value.trim(); if (!text) return;
+  inp.value = ''; busy = true;
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('chat-error').classList.remove('show');
+  addMsg('user', text); showTyping();
+  try {
+    const messages = chatHistory.slice(-20);
+    if (!messages.length || messages[messages.length-1].role !== 'user') {
+      messages.push({role:'user', content:text});
+    }
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system: SYSTEM_PROMPT, messages })
+    });
+    const data = await res.json();
+    hideTyping();
+    if (data.reply) {
+      addMsg('assistant', data.reply);
+    } else {
+      showChatError('Error: ' + (data.error || 'Unknown error from server'));
+    }
+  } catch(e) {
+    hideTyping();
+    showChatError('Connection error: ' + e.message + '. Make sure the server is running.');
+  }
+  busy = false;
+  document.getElementById('send-btn').disabled = false;
+  document.getElementById('chat-in').focus();
+}
+
+function showChatError(msg) {
+  const el = document.getElementById('chat-error');
+  el.textContent = msg; el.classList.add('show');
+}
+
+function loadChat(title) {
+  chatHistory = []; document.getElementById('chat-msgs').innerHTML = '';
+  document.getElementById('chat-error').classList.remove('show');
+  const starters = {
+    'Discounting Explanation': "Continuing our discounting discussion for Doe Logistics.\n\nKey rules for trucking discounts:\n• Never go below your fully-loaded cost per mile ($2.50–$4.00/mile typical)\n• Volume discounts: lower rate for clients shipping 20+ loads/month\n• Lane discounts: cheaper on routes you already run (marginal cost is lower)\n• Early pay: 2% off if invoice paid within 10 days\n• Loyalty tiers: bronze/silver/gold based on annual volume\n\nWhat scenario are you thinking about?",
+    'Price-per-Lead Chat': "Back to price-per-lead analysis for your logistics business.\n\nIndustry benchmarks:\n• Referrals: $0–$25/lead (best ROI)\n• Google Ads (freight keywords): $60–$150/lead\n• LinkedIn B2B outreach: $80–$200/lead\n• Trade shows: $200–$500/lead\n\nRule of thumb: keep CPL under 15% of average contract value.\nIf avg contract = $8,000 → max CPL = $1,200.\n\nWhat's your current lead gen channel mix?",
+    'Alternative Supply Options': "Resuming your supply cost analysis. Your Supply Costs 2026 projection shows $7,000/mo.\n\nTop cost reduction options:\n• Fuel hedging: lock in diesel prices via futures (saves 5–15%)\n• Group purchasing co-ops: bulk pricing on tires, parts, oil\n• Predictive maintenance: cuts repair costs 15–25% vs. scheduled\n• Route optimization software: reduces fuel consumption 8–12%\n• Driver MPG incentive programs\n\nA 10% reduction = $8,400/year saved. Want me to model a specific scenario?"
+  };
+  addMsg('assistant', starters[title] || `Resuming "${title}". What would you like to explore?`);
+}
+function newChat() { chatHistory = []; document.getElementById('chat-msgs').innerHTML = ''; initChat(); }
+function openChat(title) { go('chat'); loadChat(title); }
+
+// ── FILE UPLOAD ───────────────────────────────────────
+function dzOver(e) { e.preventDefault(); document.getElementById('upload-zone').classList.add('dragover'); }
+function dzLeave() { document.getElementById('upload-zone').classList.remove('dragover'); }
+function dzDrop(e) { e.preventDefault(); dzLeave(); handleFiles(e.dataTransfer.files); }
+
+function handleFiles(files) {
+  Array.from(files).forEach(f => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (!['csv','xlsx','xls'].includes(ext)) { toast('Only CSV and Excel files supported'); return; }
+    const reader = new FileReader();
+    if (ext === 'csv') { reader.onload = e => procCSV(f.name, e.target.result); reader.readAsText(f); }
+    else { reader.onload = e => procXLSX(f.name, e.target.result); reader.readAsArrayBuffer(f); }
+  });
+}
+function procCSV(name, text) {
+  const rows = text.trim().split('\n').map(r => r.split(',').map(c => c.trim().replace(/^"|"$/g,'')));
+  if (rows.length < 2) { toast('File appears empty'); return; }
+  addFile(name, rows[0], rows.slice(1).filter(r => r.some(c => c !== '')));
+}
+function procXLSX(name, buf) {
+  try {
+    const wb = XLSX.read(buf, {type:'arraybuffer'});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+    if (rows.length < 2) { toast('Sheet appears empty'); return; }
+    addFile(name, rows[0], rows.slice(1).filter(r => r.some(c => c !== '')));
+  } catch(e) { toast('Could not parse Excel file'); }
+}
+function addFile(name, headers, dataRows) {
+  const id = Date.now();
+  uploadedFiles.push({id, name, headers, dataRows});
+  toast(`"${name}" loaded — ${dataRows.length} rows`);
+  renderFileCards(); previewFile(id);
+}
+function renderFileCards() {
+  document.getElementById('file-cards').innerHTML = uploadedFiles.map(f => `
+    <div class="file-card">
+      <div><div class="file-card-name">📄 ${esc(f.name)}</div><div class="file-card-meta">${f.dataRows.length} rows · ${f.headers.length} columns</div></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="previewFile(${f.id})" style="padding:7px 14px;font-size:12px;">Preview</button>
+        <button class="btn btn-danger" onclick="removeFile(${f.id})" style="padding:7px 14px;font-size:12px;">Remove</button>
+      </div>
+    </div>`).join('');
+}
+function previewFile(id) {
+  const f = uploadedFiles.find(x => x.id === id); if (!f) return;
+  const rows = f.dataRows.slice(0, 50);
+  document.getElementById('file-preview').innerHTML = `
+    <div class="data-preview">
+      <h3>📊 ${esc(f.name)} <span style="font-size:13px;color:var(--text3);font-family:'DM Sans',sans-serif;">(first ${rows.length} rows)</span></h3>
+      <table class="data-table">
+        <thead><tr>${f.headers.map(h => `<th>${esc(String(h))}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${f.headers.map((_,i) => `<td>${esc(String(row[i]??''))}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+      <div class="btn-row" style="margin-top:16px;">
+        <button class="btn btn-primary" onclick="analyzeWithAI(${id})">✦ Analyze with AI</button>
+        <button class="btn btn-secondary" onclick="importToProj(${id})">Import to Projection</button>
+      </div>
+    </div>`;
+}
+function removeFile(id) {
+  uploadedFiles = uploadedFiles.filter(f => f.id !== id);
+  renderFileCards(); document.getElementById('file-preview').innerHTML = ''; toast('File removed');
+}
+function analyzeWithAI(id) {
+  const f = uploadedFiles.find(x => x.id === id); if (!f) return;
+  go('chat'); if (chatHistory.length === 0) initChat();
+  const sample = f.dataRows.slice(0, 15);
+  const dataStr = `File: ${f.name}\nColumns: ${f.headers.join(', ')}\nSample data:\n` +
+    sample.map(r => f.headers.map((h,i) => `${h}: ${r[i]??''}`).join(' | ')).join('\n');
+  document.getElementById('chat-in').value = `Please analyze this financial data and give me key insights and recommendations:\n\n${dataStr}`;
+  sendMsg();
+}
+function importToProj(id) {
+  const f = uploadedFiles.find(x => x.id === id); if (!f) return;
+  const hl = f.headers.map(h => String(h).toLowerCase());
+  const ri = hl.findIndex(h => h.includes('revenue')||h.includes('sales')||h.includes('income'));
+  const ci = hl.findIndex(h => h.includes('cost')||h.includes('expense'));
+  let msg = '';
+  if (ri > -1) {
+    const vs = f.dataRows.map(r => parseFloat(String(r[ri]).replace(/[$,]/g,''))).filter(v => !isNaN(v));
+    if (vs.length) { const avg = Math.round(vs.reduce((a,b)=>a+b,0)/vs.length); document.getElementById('p-rev').value = avg; msg += `Revenue → $${avg.toLocaleString()}/mo. `; }
+  }
+  if (ci > -1) {
+    const vs = f.dataRows.map(r => parseFloat(String(r[ci]).replace(/[$,]/g,''))).filter(v => !isNaN(v));
+    if (vs.length) { const avg = Math.round(vs.reduce((a,b)=>a+b,0)/vs.length); document.getElementById('p-cost').value = avg; msg += `Costs → $${avg.toLocaleString()}/mo.`; }
+  }
+  if (!msg) msg = 'Could not auto-detect columns. Name them "Revenue" or "Cost" for auto-import.';
+  go('proj'); if (selP) calcProj(); toast(msg || 'Imported!');
+}
+
+// ── MODAL ─────────────────────────────────────────────
+function showModal(title, desc, placeholder, cb) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-desc').textContent = desc;
+  document.getElementById('modal-input').placeholder = placeholder;
+  document.getElementById('modal-input').value = '';
+  document.getElementById('modal-backdrop').classList.add('open');
+  modalCb = cb;
+  setTimeout(() => document.getElementById('modal-input').focus(), 60);
+}
+function closeModal() { document.getElementById('modal-backdrop').classList.remove('open'); modalCb = null; }
+function confirmModal() {
+  const v = document.getElementById('modal-input').value.trim(); if (!v) return;
+  closeModal(); if (modalCb) modalCb(v);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.getElementById('modal-input').addEventListener('keydown', e => { if (e.key === 'Enter') confirmModal(); });
+
+// ── TOAST ─────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
